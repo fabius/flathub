@@ -1,0 +1,68 @@
+app-id: eu.cendo.app
+
+runtime: org.freedesktop.Platform
+runtime-version: &runtime-version '24.08'
+sdk: org.freedesktop.Sdk
+
+base: org.electronjs.Electron2.BaseApp
+base-version: *runtime-version
+
+command: startcendo.sh
+separate-locales: false
+
+finish-args:
+  - --socket=pulseaudio
+  - --socket=x11
+  - --socket=wayland
+  - --share=ipc
+  - --share=network
+  - --talk-name=org.kde.StatusNotifierWatcher # Tray functionalities on KDE
+  - --talk-name=com.canonical.AppMenu.Registrar
+  - --device=all # Needed for GPU acceleration and the webcam
+  - --filesystem=xdg-run/pipewire-0 # Pipewire interfacing
+  - --env=XCURSOR_PATH=/run/host/user-share/icons:/run/host/share/icons # This is used to show the correct cursor on Wayland
+
+modules:
+  - name: Cendo
+    buildsystem: simple
+    build-commands:
+      - chmod +x Cendo.AppImage
+      - ./Cendo.AppImage --appimage-extract
+      - desktop-file-edit --set-key="Exec" --set-value="cendo %U" --set-icon=$FLATPAK_ID
+        "squashfs-root/cendo.desktop"
+      - |
+        for icon in 0; do
+          install -D "squashfs-root/usr/share/icons/hicolor/${icon}x${icon}/apps/cendo.png" \
+              "/app/share/icons/hicolor/${icon}x${icon}/apps/cendo.png"
+        done
+      - install -D "squashfs-root/cendo.desktop" /app/share/applications/cendo.desktop
+      - install -Dm755 startcendo.sh /app/bin/startcendo.sh
+      # TODO: add metainfo.xml
+      # - install -D dev.vencord.Vesktop.metainfo.xml -t /app/share/metainfo/
+      - mv squashfs-root /app/bin/cendo
+
+    sources:
+      - type: file
+        path: startcendo.sh
+
+      # TODO: add metainfo.xml
+      # - type: file
+      #   url: https://github.com/Vencord/Vesktop/releases/download/v1.5.7/dev.vencord.Vesktop.metainfo.xml
+      #   sha512: 5a784ae23744cc67ca6b072ba495dcc87d48fa66e400defbdede2335f8ffeecab6534ddbc59b1b73137ac3897e509251a2ff32cba5580390f7a5766b2eb15705
+      #   x-checker-data:
+      #     type: json
+      #     url: https://api.github.com/repos/Vencord/Vesktop/releases/latest
+      #     version-query: .tag_name | sub("v"; "")
+      #     url-query: .assets[] | select(.name == "dev.vencord.Vesktop.metainfo.xml")
+      #       | .browser_download_url
+
+      - type: file
+        # url: https://github.com/Vencord/Vesktop/releases/latest/download/Vesktop-1.5.7.AppImage
+        path: Cendo-0.1.0.AppImage
+        dest-filename: Cendo.AppImage
+        sha256: 386116bf9694c87b188604b989729734823cc5ebc85b87fb4db331747a35a3b4
+        only-arches: [x86_64]
+        # x-checker-data:
+        #   type: electron-updater
+        #   url: https://github.com/Vencord/Vesktop/releases/latest/download/latest-linux.yml
+
